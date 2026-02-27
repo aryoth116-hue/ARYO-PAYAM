@@ -1,0 +1,489 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>پیام‌رسان آریو</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary-orange: #FF8C00;
+            --primary-blue: #00BFFF;
+            --bg-color: #f4f7f6;
+            --glass: rgba(255, 255, 255, 0.95);
+            --font-main: 'Vazirmatn', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-main);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+        }
+
+        /* --- انیمیشن شروع (Splash) --- */
+        #splash {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(45deg, var(--primary-orange), var(--primary-blue));
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            transition: 1s ease-in-out;
+        }
+
+        .ario-logo {
+            width: 100px;
+            height: 100px;
+            background: white;
+            border-radius: 25px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1) rotate(0deg); }
+            50% { transform: scale(1.1) rotate(10deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        /* --- ساختار واکنش‌گرا --- */
+        #app-wrapper {
+            display: none;
+            height: 100vh;
+            width: 100vw;
+            grid-template-rows: 70px 1fr 70px;
+        }
+
+        header {
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            border-bottom: 2px solid var(--primary-orange);
+            z-index: 100;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        #profile-pic-view {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: var(--primary-blue);
+            object-fit: cover;
+        }
+
+        /* --- چت باکس --- */
+        #chat-area {
+            overflow-y: auto;
+            padding: 15px;
+            background: url('https://www.transparenttextures.com/patterns/pinstripe.png');
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .msg {
+            max-width: 75%;
+            padding: 12px;
+            border-radius: 18px;
+            font-size: 14px;
+            line-height: 1.6;
+            word-wrap: break-word;
+            position: relative;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .sent { align-self: flex-end; background: var(--primary-orange); color: white; border-bottom-right-radius: 2px; }
+        .received { align-self: flex-start; background: var(--primary-blue); color: white; border-bottom-left-radius: 2px; }
+
+        .file-msg { background: rgba(0,0,0,0.05); color: black; border: 1px dashed gray; }
+        .voice-msg { display: flex; align-items: center; gap: 8px; }
+
+        /* --- بخش ورودی --- */
+        footer {
+            background: white;
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            gap: 10px;
+            box-shadow: 0 -2px 15px rgba(0,0,0,0.1);
+        }
+
+        .input-box {
+            flex: 1;
+            background: #f0f0f0;
+            border: none;
+            padding: 12px 15px;
+            border-radius: 25px;
+            outline: none;
+        }
+
+        .action-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            border: none;
+            background: var(--primary-orange);
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        /* --- ویجت‌های تماس --- */
+        #call-ui {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            display: none;
+            flex-direction: column;
+            z-index: 1000;
+        }
+
+        #remote-video { width: 100%; height: 100%; object-fit: cover; }
+        #local-video {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 30%;
+            max-width: 120px;
+            aspect-ratio: 3/4;
+            border-radius: 12px;
+            border: 2px solid white;
+            object-fit: cover;
+            z-index: 1001;
+        }
+
+        /* --- مودال تنظیمات و استیکر --- */
+        .modal {
+            position: fixed;
+            bottom: -100%;
+            left: 0;
+            width: 100%;
+            background: white;
+            padding: 20px;
+            border-radius: 30px 30px 0 0;
+            transition: 0.4s ease;
+            z-index: 500;
+            box-shadow: 0 -5px 25px rgba(0,0,0,0.2);
+        }
+
+        .modal.active { bottom: 0; }
+
+        .sticker-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .sticker-item { font-size: 40px; text-align: center; cursor: pointer; }
+
+        /* --- ریسپانسیو افقی --- */
+        @media (orientation: landscape) {
+            #app-wrapper { grid-template-columns: 250px 1fr; grid-template-rows: 70px 1fr; }
+            header { grid-column: 1 / 3; }
+            .sidebar { display: flex; flex-direction: column; border-left: 1px solid #ddd; background: #fff; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="splash">
+        <div class="ario-logo">
+            <i class="fas fa-paper-plane" style="font-size: 50px; color: var(--primary-orange);"></i>
+        </div>
+        <h1 style="color: white; margin-top: 20px;">پیام‌رسان آریو</h1>
+    </div>
+
+    <div id="setup-screen" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: var(--primary-blue);">
+        <div style="background: white; padding: 40px; border-radius: 30px; text-align: center; width: 85%; max-width: 400px;">
+            <h2>پروفایل آریو</h2><br>
+            <input type="text" id="username-in" placeholder="نام نمایشی..." class="input-box" style="width: 100%; margin-bottom: 15px;">
+            <input type="file" id="pfp-in" accept="image/*" style="display: none;">
+            <button onclick="document.getElementById('pfp-in').click()" style="background: #eee; border: none; padding: 10px; border-radius: 10px; margin-bottom: 15px; width: 100%;">انتخاب تصویر پروفایل</button>
+            <button onclick="initArio()" style="background: var(--primary-orange); color: white; width: 100%; padding: 15px; border: none; border-radius: 20px; font-weight: bold;">ورود به برنامه</button>
+        </div>
+    </div>
+
+    <div id="app-wrapper">
+        <header>
+            <div class="user-info" onclick="toggleModal('settings-modal')">
+                <img id="profile-pic-view" src="https://via.placeholder.com/50" alt="pfp">
+                <b id="display-name">کاربر</b>
+            </div>
+            <div style="font-weight: bold; color: var(--primary-orange);">آریو</div>
+            <button onclick="fullExit()" style="background: none; border: none; color: red; font-size: 20px;"><i class="fas fa-sign-out-alt"></i></button>
+        </header>
+
+        <section id="chat-area">
+            </section>
+
+        <footer>
+            <button class="action-btn" onclick="toggleModal('attach-modal')" style="background: #555;"><i class="fas fa-plus"></i></button>
+            <input type="text" id="msg-input" class="input-box" placeholder="چیزی بنویسید...">
+            <button class="action-btn" id="voice-btn" onmousedown="startVoice()" onmouseup="stopVoice()" ontouchstart="startVoice()" ontouchend="stopVoice()">
+                <i class="fas fa-microphone"></i>
+            </button>
+            <button class="action-btn" onclick="sendTextMessage()"><i class="fas fa-paper-plane"></i></button>
+        </footer>
+    </div>
+
+    <div id="attach-modal" class="modal">
+        <div style="display: flex; justify-content: space-around; margin-bottom: 20px;">
+            <button onclick="document.getElementById('file-in').click()" style="border:none; background:none; text-align:center;">
+                <div style="width:50px; height:50px; background:orange; border-radius:15px; display:flex; align-items:center; justify-content:center; color:white;"><i class="fas fa-file"></i></div>
+                <span>فایل</span>
+            </button>
+            <button onclick="startCall('video')" style="border:none; background:none; text-align:center;">
+                <div style="width:50px; height:50px; background:blue; border-radius:15px; display:flex; align-items:center; justify-content:center; color:white;"><i class="fas fa-video"></i></div>
+                <span>تصویری</span>
+            </button>
+            <button onclick="startCall('audio')" style="border:none; background:none; text-align:center;">
+                <div style="width:50px; height:50px; background:green; border-radius:15px; display:flex; align-items:center; justify-content:center; color:white;"><i class="fas fa-phone"></i></div>
+                <span>صوتی</span>
+            </button>
+        </div>
+        <h4>استیکر و GIF</h4><br>
+        <div class="sticker-grid">
+            <div class="sticker-item" onclick="sendSticker('😊')">😊</div>
+            <div class="sticker-item" onclick="sendSticker('😂')">😂</div>
+            <div class="sticker-item" onclick="sendSticker('🔥')">🔥</div>
+            <div class="sticker-item" onclick="sendSticker('❤️')">❤️</div>
+            <div class="sticker-item" onclick="sendSticker('👍')">👍</div>
+            <div class="sticker-item" onclick="sendSticker('😎')">😎</div>
+            <div class="sticker-item" onclick="sendSticker('🎮')">🎮</div>
+            <div class="sticker-item" onclick="sendSticker('🚀')">🚀</div>
+        </div>
+        <input type="file" id="file-in" style="display:none;" onchange="sendFile(this)">
+        <button onclick="toggleModal('attach-modal')" style="width:100%; margin-top:15px; padding:10px; border-radius:10px; border:none;">بستن</button>
+    </div>
+
+    <div id="settings-modal" class="modal">
+        <h3>تنظیمات ظاهر</h3><br>
+        <label>رنگ اصلی برنامه:</label>
+        <input type="color" id="theme-color" onchange="changeTheme(this.value)" style="width:100%; height:40px; border-radius:10px;"><br><br>
+        <button onclick="toggleModal('settings-modal')" style="width:100%; padding:15px; background:var(--primary-orange); color:white; border:none; border-radius:15px;">تایید</button>
+    </div>
+
+    <div id="call-ui">
+        <video id="remote-video" autoplay playsinline></video>
+        <video id="local-video" autoplay muted playsinline></video>
+        <div style="position: absolute; bottom: 50px; left: 0; width: 100%; display: flex; justify-content: center; gap: 30px;">
+            <button onclick="endCall()" style="width:70px; height:70px; border-radius:50%; background:red; border:none; color:white; font-size:25px;"><i class="fas fa-phone-slash"></i></button>
+        </div>
+    </div>
+
+    <script>
+        let peer, conn, localStream, mediaRecorder, voiceChunks = [];
+        const chatArea = document.getElementById('chat-area');
+
+        // انیمیشن اسپلش
+        window.onload = () => {
+            setTimeout(() => {
+                document.getElementById('splash').style.transform = 'translateY(-100%)';
+            }, 2500);
+        };
+
+        // مقداردهی اولیه برنامه
+        function initArio() {
+            const name = document.getElementById('username-in').value || "کاربر آریو";
+            document.getElementById('display-name').innerText = name;
+            
+            const pfpInput = document.getElementById('pfp-in');
+            if(pfpInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = e => document.getElementById('profile-pic-view').src = e.target.result;
+                reader.readAsDataURL(pfpInput.files[0]);
+            }
+
+            document.getElementById('setup-screen').style.display = 'none';
+            document.getElementById('app-wrapper').style.display = 'grid';
+            
+            // مخفی کردن نوار وضعیت و پیمایش (Fullscreen)
+            document.documentElement.requestFullscreen().catch(() => {});
+
+            setupPeer();
+        }
+
+        function setupPeer() {
+            peer = new Peer();
+            peer.on('open', id => {
+                appendMsg(`آی‌دی شما: ${id} (آن را به دوستتان بدهید)`, 'received');
+                console.log('Peer ID:', id);
+            });
+
+            peer.on('connection', x => {
+                conn = x;
+                handleData();
+            });
+
+            peer.on('call', call => {
+                if(confirm("تماس ورودی... بپذیریم؟")) {
+                    navigator.mediaDevices.getUserMedia({video: true, audio: true}).then(stream => {
+                        localStream = stream;
+                        document.getElementById('call-ui').style.display = 'flex';
+                        document.getElementById('local-video').srcObject = stream;
+                        call.answer(stream);
+                        call.on('stream', rs => document.getElementById('remote-video').srcObject = rs);
+                    });
+                }
+            });
+        }
+
+        // توابع ارسال پیام
+        function sendTextMessage() {
+            const text = document.getElementById('msg-input').value;
+            if(!text) return;
+            
+            if(!conn) connectToPeer();
+            
+            setTimeout(() => {
+                conn.send({type: 'text', data: text});
+                appendMsg(text, 'sent');
+                document.getElementById('msg-input').value = '';
+            }, 500);
+        }
+
+        function sendSticker(emoji) {
+            if(!conn) connectToPeer();
+            setTimeout(() => {
+                conn.send({type: 'sticker', data: emoji});
+                appendMsg(emoji, 'sent', 'sticker');
+                toggleModal('attach-modal');
+            }, 500);
+        }
+
+        function sendFile(input) {
+            const file = input.files[0];
+            if(!file) return;
+            if(!conn) connectToPeer();
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                conn.send({type: 'file', data: reader.result, name: file.name});
+                appendMsg(`فایل ارسال شد: ${file.name}`, 'sent', 'file');
+                toggleModal('attach-modal');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ویس مسیج
+        async function startVoice() {
+            const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+            mediaRecorder = new MediaRecorder(stream);
+            voiceChunks = [];
+            mediaRecorder.ondataavailable = e => voiceChunks.push(e.data);
+            mediaRecorder.start();
+            document.getElementById('voice-btn').style.background = 'red';
+        }
+
+        function stopVoice() {
+            if(!mediaRecorder) return;
+            mediaRecorder.stop();
+            document.getElementById('voice-btn').style.background = 'var(--primary-orange)';
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(voiceChunks, {type: 'audio/ogg; codecs=opus'});
+                const reader = new FileReader();
+                reader.onload = () => {
+                    if(!conn) connectToPeer();
+                    conn.send({type: 'voice', data: reader.result});
+                    appendMsg('صدای ضبط شده', 'sent', 'voice');
+                };
+                reader.readAsDataURL(blob);
+            };
+        }
+
+        // مدیریت تماس
+        function startCall(type) {
+            const targetId = prompt("آی‌دی طرف مقابل را وارد کنید:");
+            if(!targetId) return;
+
+            navigator.mediaDevices.getUserMedia({video: type==='video', audio: true}).then(stream => {
+                localStream = stream;
+                document.getElementById('call-ui').style.display = 'flex';
+                document.getElementById('local-video').srcObject = stream;
+                const call = peer.call(targetId, stream);
+                call.on('stream', rs => document.getElementById('remote-video').srcObject = rs);
+            });
+        }
+
+        function endCall() {
+            if(localStream) localStream.getTracks().forEach(t => t.stop());
+            document.getElementById('call-ui').style.display = 'none';
+        }
+
+        // ابزارهای کمکی
+        function connectToPeer() {
+            const pid = prompt("آی‌دی دوستتان را وارد کنید:");
+            if(pid) {
+                conn = peer.connect(pid);
+                handleData();
+            }
+        }
+
+        function handleData() {
+            conn.on('data', obj => {
+                if(obj.type === 'text') appendMsg(obj.data, 'received');
+                if(obj.type === 'sticker') appendMsg(obj.data, 'received', 'sticker');
+                if(obj.type === 'file') appendMsg(`<a href="${obj.data}" download="${obj.name}">دانلود فایل: ${obj.name}</a>`, 'received', 'file');
+                if(obj.type === 'voice') {
+                    const audio = `<audio controls src="${obj.data}" style="width:200px;"></audio>`;
+                    appendMsg(audio, 'received', 'voice');
+                }
+            });
+        }
+
+        function appendMsg(content, side, specialClass = '') {
+            const div = document.createElement('div');
+            div.className = `msg ${side} ${specialClass}`;
+            div.innerHTML = content;
+            chatArea.appendChild(div);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function toggleModal(id) {
+            document.getElementById(id).classList.toggle('active');
+        }
+
+        function changeTheme(color) {
+            document.documentElement.style.setProperty('--primary-orange', color);
+        }
+
+        function fullExit() {
+            if (document.exitFullscreen) document.exitFullscreen();
+            location.reload();
+        }
+    </script>
+</body>
+</html>
